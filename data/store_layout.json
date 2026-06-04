@@ -1,0 +1,38 @@
+{
+  "stores": {
+    "STORE_BLR_002": {
+      "name": "Purplle Store 2",
+      "open_hours": { "open": "10:00", "close": "22:00" },
+      "cameras": {
+        "CAM_ENTRY_01":   { "type": "entry",   "file": "CAM_3_-_entry.mp4" },
+        "CAM_ZONE_01":    { "type": "zone",    "file": "CAM_1_-_zone.mp4" },
+        "CAM_ZONE_02":    { "type": "zone",    "file": "CAM_2_-_zone.mp4" },
+        "CAM_BILLING_01": { "type": "billing", "file": "CAM_5_-_billing.mp4" }
+      },
+      "zones": {
+        "Z01": "SKINCARE",
+        "Z02": "MAKEUP",
+        "Z03": "FRAGRANCE",
+        "Z04": "HAIRCARE",
+        "Z_BILLING": "BILLING"
+      }
+    },
+    "STORE_BLR_001": {
+      "name": "Purplle Store 1",
+      "open_hours": { "open": "10:00", "close": "22:00" },
+      "cameras": {
+        "CAM_ENTRY_01":   { "type": "entry",   "file": "entry_1.mp4" },
+        "CAM_ENTRY_02":   { "type": "entry",   "file": "entry_2.mp4" },
+        "CAM_ZONE_01":    { "type": "zone",    "file": "zone.mp4" },
+        "CAM_BILLING_01": { "type": "billing", "file": "billing_area.mp4" }
+      },
+      "zones": {
+        "Z01": "SKINCARE",
+        "Z02": "MAKEUP",
+        "Z03": "FRAGRANCE",
+        "Z04": "HAIRCARE",
+        "Z_BILLING": "BILLING"
+      }
+    }
+  }
+}

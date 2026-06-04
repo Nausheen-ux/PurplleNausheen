@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Purplle Store Intelligence</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: #e0e0e0; }
+  header { background: #1a0033; padding: 16px 32px; display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #7c3aed; }
+  header h1 { font-size: 1.4rem; color: #c084fc; }
+  .live-dot { width: 10px; height: 10px; background: #22c55e; border-radius: 50%; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .container { padding: 24px 32px; }
+  .store-bar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .store-btn { padding: 8px 20px; border: 1px solid #7c3aed; background: transparent; color: #c084fc; border-radius: 20px; cursor: pointer; transition: all .2s; }
+  .store-btn.active, .store-btn:hover { background: #7c3aed; color: white; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; }
+  .card .label { font-size: .75rem; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .card .value { font-size: 2rem; font-weight: 700; color: #c084fc; }
+  .card .sub { font-size: .8rem; color: #666; margin-top: 4px; }
+  .section-title { font-size: 1rem; color: #a855f7; margin: 20px 0 12px; font-weight: 600; }
+  .funnel { display: flex; flex-direction: column; gap: 8px; max-width: 500px; }
+  .funnel-row { display: flex; align-items: center; gap: 12px; }
+  .funnel-label { width: 140px; font-size: .85rem; color: #aaa; }
+  .funnel-bar-bg { flex: 1; background: #2d2d4e; border-radius: 4px; height: 24px; overflow: hidden; }
+  .funnel-bar { height: 100%; background: linear-gradient(90deg, #7c3aed, #a855f7); border-radius: 4px; transition: width .6s ease; display: flex; align-items: center; padding-left: 8px; font-size: .8rem; font-weight: 600; color: white; min-width: 40px; }
+  .funnel-drop { font-size: .75rem; color: #ef4444; width: 60px; text-align: right; }
+  .heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .zone-card { border-radius: 8px; padding: 14px; text-align: center; transition: transform .2s; }
+  .zone-card:hover { transform: scale(1.04); }
+  .zone-name { font-size: .8rem; font-weight: 600; margin-bottom: 4px; }
+  .zone-score { font-size: 1.5rem; font-weight: 700; }
+  .zone-dwell { font-size: .7rem; opacity: .7; margin-top: 2px; }
+  .anomalies { display: flex; flex-direction: column; gap: 8px; }
+  .anomaly { border-radius: 8px; padding: 12px 16px; border-left: 4px solid; }
+  .anomaly.CRITICAL { background: #2d0f0f; border-color: #ef4444; }
+  .anomaly.WARN     { background: #2d1f0f; border-color: #f59e0b; }
+  .anomaly.INFO     { background: #0f1f2d; border-color: #3b82f6; }
+  .anomaly-type { font-weight: 700; font-size: .85rem; }
+  .anomaly-desc { font-size: .8rem; color: #aaa; margin-top: 3px; }
+  .anomaly-action { font-size: .75rem; color: #7c3aed; margin-top: 4px; }
+  .no-data { color: #555; font-style: italic; font-size: .9rem; }
+  footer { text-align: center; padding: 16px; color: #444; font-size: .75rem; border-top: 1px solid #1a1a2e; }
+</style>
+</head>
+<body>
+<header>
+  <div class="live-dot"></div>
+  <h1>Purplle Store Intelligence</h1>
+  <span style="margin-left:auto;font-size:.8rem;color:#666" id="last-updated">–</span>
+</header>
+
+<div class="container">
+  <div class="store-bar" id="store-bar"></div>
+
+  <div class="grid" id="kpi-grid">
+    <div class="card"><div class="label">Unique Visitors</div><div class="value" id="kv-visitors">–</div></div>
+    <div class="card"><div class="label">Conversion Rate</div><div class="value" id="kv-conv">–</div></div>
+    <div class="card"><div class="label">Avg Dwell</div><div class="value" id="kv-dwell">–</div><div class="sub">seconds</div></div>
+    <div class="card"><div class="label">Queue Depth</div><div class="value" id="kv-queue">–</div></div>
+    <div class="card"><div class="label">Abandonment</div><div class="value" id="kv-abandon">–</div></div>
+  </div>
+
+  <div class="section-title">Conversion Funnel</div>
+  <div class="funnel" id="funnel"></div>
+
+  <div class="section-title">Zone Heatmap</div>
+  <div class="heatmap" id="heatmap"></div>
+
+  <div class="section-title">Active Anomalies</div>
+  <div class="anomalies" id="anomalies"></div>
+</div>
+<footer>Purplle Store Intelligence · Auto-refreshes every 10s</footer>
+
+<script>
+const API = '';
+let currentStore = null;
+const stores = ['STORE_BLR_002', 'STORE_BLR_001'];
+
+function heatColor(score) {
+  const r = Math.round(255 * score / 100);
+  const g = Math.round(40 + 60 * (1 - score / 100));
+  return `rgb(${r},${g},120)`;
+}
+
+function fmt(ms) { return ms > 0 ? (ms/1000).toFixed(0) : '0'; }
+function pct(v) { return (v*100).toFixed(1)+'%'; }
+
+async function fetchJSON(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    return r.json();
+  } catch { return null; }
+}
+
+async function loadStores() {
+  const bar = document.getElementById('store-bar');
+  bar.innerHTML = '';
+  for (const sid of stores) {
+    const btn = document.createElement('button');
+    btn.className = 'store-btn' + (sid === currentStore ? ' active' : '');
+    btn.textContent = sid;
+    btn.onclick = () => { currentStore = sid; loadStores(); refresh(); };
+    bar.appendChild(btn);
+  }
+  if (!currentStore) currentStore = stores[0];
+}
+
+async function refresh() {
+  if (!currentStore) return;
+
+  const [metrics, funnel, heatmap, anomalies] = await Promise.all([
+    fetchJSON(`${API}/stores/${currentStore}/metrics`),
+    fetchJSON(`${API}/stores/${currentStore}/funnel`),
+    fetchJSON(`${API}/stores/${currentStore}/heatmap`),
+    fetchJSON(`${API}/stores/${currentStore}/anomalies`),
+  ]);
+
+  // KPIs
+  if (metrics) {
+    document.getElementById('kv-visitors').textContent = metrics.unique_visitors ?? '–';
+    document.getElementById('kv-conv').textContent = metrics.conversion_rate != null ? pct(metrics.conversion_rate) : '–';
+    document.getElementById('kv-dwell').textContent = fmt(metrics.avg_dwell_ms);
+    document.getElementById('kv-queue').textContent = metrics.queue_depth ?? '–';
+    document.getElementById('kv-abandon').textContent = metrics.abandonment_rate != null ? pct(metrics.abandonment_rate) : '–';
+  }
+
+  // Funnel
+  const funnelEl = document.getElementById('funnel');
+  if (funnel && funnel.stages && funnel.stages.length) {
+    const maxCount = Math.max(...funnel.stages.map(s => s.count), 1);
+    funnelEl.innerHTML = funnel.stages.map(s => `
+      <div class="funnel-row">
+        <div class="funnel-label">${s.stage}</div>
+        <div class="funnel-bar-bg">
+          <div class="funnel-bar" style="width:${Math.max(s.count/maxCount*100,4)}%">${s.count}</div>
+        </div>
+        <div class="funnel-drop">${s.drop_off_pct > 0 ? '-'+s.drop_off_pct+'%' : ''}</div>
+      </div>`).join('');
+  } else {
+    funnelEl.innerHTML = '<span class="no-data">No funnel data yet</span>';
+  }
+
+  // Heatmap
+  const heatEl = document.getElementById('heatmap');
+  if (heatmap && heatmap.zones && heatmap.zones.length) {
+    heatEl.innerHTML = heatmap.zones.map(z => `
+      <div class="zone-card" style="background:${heatColor(z.normalised_score)}22;border:1px solid ${heatColor(z.normalised_score)}55">
+        <div class="zone-name">${z.zone_id}</div>
+        <div class="zone-score" style="color:${heatColor(z.normalised_score)}">${z.normalised_score}</div>
+        <div class="zone-dwell">${fmt(z.avg_dwell_ms)}s avg · ${z.visit_count} visits</div>
+        <div style="font-size:.65rem;margin-top:3px;opacity:.5">${z.data_confidence}</div>
+      </div>`).join('');
+  } else {
+    heatEl.innerHTML = '<span class="no-data">No zone data yet</span>';
+  }
+
+  // Anomalies
+  const anomEl = document.getElementById('anomalies');
+  if (anomalies && anomalies.anomalies && anomalies.anomalies.length) {
+    anomEl.innerHTML = anomalies.anomalies.map(a => `
+      <div class="anomaly ${a.severity}">
+        <div class="anomaly-type">[${a.severity}] ${a.type}</div>
+        <div class="anomaly-desc">${a.description}</div>
+        <div class="anomaly-action">→ ${a.suggested_action}</div>
+      </div>`).join('');
+  } else {
+    anomEl.innerHTML = '<span class="no-data">No active anomalies</span>';
+  }
+
+  document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+  await loadStores();
+}
+
+loadStores().then(refresh);
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>
